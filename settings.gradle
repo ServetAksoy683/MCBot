@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://repo.opencollab.dev/maven-releases/' }
+        maven { url 'https://repo.opencollab.dev/maven-snapshots/' }
+    }
+}
+rootProject.name = 'MCBot'
+include ':app'
