@@ -5,14 +5,29 @@ import org.geysermc.mcprotocollib.protocol.MinecraftProtocol
 import java.lang.reflect.Modifier
 import java.net.InetSocketAddress
 
-/** Kütüphane sürümleri arasında oturum sınıfı değiştiği için yansıma ile oluşturur. */
+private const val PKG = "org.geysermc.mcprotocollib.network."
+
+private fun allClassNames(): List<String> {
+    val out = ArrayList<String>()
+    try {
+        val cl = Session::class.java.classLoader?.toString() ?: ""
+        val paths = Regex("zip file \"([^\"]+)\"").findAll(cl).map { it.groupValues[1] }.toList()
+        for (p in paths) {
+            try {
+                @Suppress("DEPRECATION")
+                val df = dalvik.system.DexFile(p)
+                val e = df.entries()
+                while (e.hasMoreElements()) out.add(e.nextElement())
+                df.close()
+            } catch (t: Throwable) { }
+        }
+    } catch (t: Throwable) { }
+    return out
+}
+
 fun newSession(host: String, port: Int, protocol: MinecraftProtocol): Session {
     val addr = InetSocketAddress(host, port)
-    val names = listOf(
-        "org.geysermc.mcprotocollib.network.ClientNetworkSession",
-        "org.geysermc.mcprotocollib.network.tcp.TcpClientSession",
-        "org.geysermc.mcprotocollib.network.tcp.ClientNetworkSession"
-    )
+    val loader = Session::class.java.classLoader
 
     fun argFor(t: Class<*>): Any? = when {
         t == String::class.java -> host
@@ -24,27 +39,37 @@ fun newSession(host: String, port: Int, protocol: MinecraftProtocol): Session {
         else -> null
     }
 
+    val scanned = allClassNames().filter { it.startsWith(PKG) && !it.contains('$') }
+    val names = LinkedHashSet<String>()
+    names.add(PKG + "ClientNetworkSession")
+    names.addAll(scanned.filter { it.contains("Client") })
+    names.addAll(scanned.filter { it.contains("Session") })
+
     var lastErr: Throwable? = null
     for (n in names) {
-        val c = try { Class.forName(n) } catch (e: ClassNotFoundException) { continue }
+        val c = try { Class.forName(n, false, loader) } catch (e: Throwable) { continue }
         val cands = ArrayList<Pair<Int, () -> Any?>>()
         for (m in c.methods) {
-            if (m.name != "create" || !Modifier.isStatic(m.modifiers)) continue
+            if (!Modifier.isStatic(m.modifiers)) continue
+            if (!Session::class.java.isAssignableFrom(m.returnType)) continue
             val args = m.parameterTypes.map { argFor(it) }
             cands.add(args.count { it == null } to { m.invoke(null, *args.toTypedArray()) })
         }
-        for (k in c.constructors) {
-            val args = k.parameterTypes.map { argFor(it) }
-            cands.add(args.count { it == null } to { k.newInstance(*args.toTypedArray()) })
+        if (!c.isInterface && !Modifier.isAbstract(c.modifiers) && Session::class.java.isAssignableFrom(c)) {
+            for (k in c.constructors) {
+                val args = k.parameterTypes.map { argFor(it) }
+                cands.add(args.count { it == null } to { k.newInstance(*args.toTypedArray()) })
+            }
         }
         for ((_, f) in cands.sortedBy { it.first }) {
             try {
                 val r = f()
                 if (r is Session) return r
-            } catch (e: Throwable) { lastErr = e }
+            } catch (e: Throwable) { lastErr = e.cause ?: e }
         }
     }
-    throw IllegalStateException("Oturum olusturulamadi: $lastErr")
+    val info = scanned.filter { it.contains("Session") || it.contains("Client") }.take(25).joinToString(", ") { it.removePrefix(PKG) }
+    throw IllegalStateException("Oturum yok. taranan=${scanned.size} adaylar=[$info] hata=$lastErr")
 }
 
 /** connect() imzası sürüme göre değiştiği için yansıma ile çağırır. */
