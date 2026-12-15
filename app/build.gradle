@@ -39,3 +39,7 @@ dependencies {
     implementation 'net.kyori:adventure-text-serializer-plain:4.17.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
 }
+
+configurations.all {
+    exclude group: 'org.cloudburstmc.math', module: 'immutable'
+}
