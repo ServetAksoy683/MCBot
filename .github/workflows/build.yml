@@ -26,3 +26,7 @@ jobs:
         with:
           name: MCBot-APK
           path: app/build/outputs/apk/debug/*.apk
+      - name: Siniflar
+        if: always()
+        run: |
+          for j in $(find ~/.gradle -path "*mcprotocollib*" -name "*.jar" | grep -v sources); do echo "== $j"; unzip -l $j | grep -i -E "Session|Factory" | head -40; done
