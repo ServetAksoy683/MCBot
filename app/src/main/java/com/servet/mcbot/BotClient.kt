@@ -133,7 +133,7 @@ class BotClient(
                         onDisconnected(event)
                     }
                 })
-                s.connect()
+                connectSession(s)
             } catch (e: Throwable) {
                 BotLog.add("Bağlantı hatası: ${e.javaClass.simpleName}: ${e.message}")
                 scheduleReconnect()

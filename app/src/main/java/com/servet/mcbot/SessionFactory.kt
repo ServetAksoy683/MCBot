@@ -46,3 +46,13 @@ fun newSession(host: String, port: Int, protocol: MinecraftProtocol): Session {
     }
     throw IllegalStateException("Oturum olusturulamadi: $lastErr")
 }
+
+/** connect() imzası sürüme göre değiştiği için yansıma ile çağırır. */
+fun connectSession(s: Any) {
+    val m = s.javaClass.methods.filter { it.name == "connect" }.minByOrNull { it.parameterCount }
+        ?: throw IllegalStateException("connect metodu bulunamadi")
+    val args = m.parameterTypes.mapIndexed { i, t ->
+        if (t == Boolean::class.javaPrimitiveType) (i == 0) else null
+    }
+    m.invoke(s, *args.toTypedArray())
+}
